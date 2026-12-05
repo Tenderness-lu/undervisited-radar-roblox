@@ -24,6 +24,24 @@ leave-one-snapshot-out cross-validation):
     by their odds), and score every list length against the pass bars.
     An empty list wins only when a no-breakout week is likely enough.
 Standard library only, no network, deterministic (seeded simulation).
+
+Pipeline at a glance (one function per stage, in file order):
+  1. `game_stats`  -- spike-robust per-game trend statistics: recent
+     level (median of the last clean days), log-linear growth over the
+     full window and the last week, fit noise, momentum, favorites
+     share, and how far the level sits from the daily rate needed to
+     reach 100,000 visits in 30 days.
+  2. `features`    -- the 41-element feature vector fed to the logistic
+     model.  Launch games (<= 4 days of history) get their own
+     interaction terms throughout, because a fading high-debut launch
+     behaves nothing like a steady grower at the same level.
+  3. `kind_posterior` -- Bayes over the four week kinds from the three
+     platform signals described above.
+  4. `pick_count`  -- expected-points simulation over week kind and
+     breakout outcomes; this is where the empty-list decision for
+     likely no-breakout weeks comes from.
+  5. `rank`        -- glue: score every eligible game, sort by
+     probability, truncate to the simulated-optimal list length.
 """
 
 import json
@@ -265,6 +283,15 @@ def pick_count(probs, post, nsim=3000):
 
 
 def rank(snapshot):
+    """Rank eligible games by breakout probability, truncated to the
+    expected-points-optimal list length (possibly empty).
+
+    Raises ValueError on a malformed snapshot (not a mapping, or no
+    "games" list); valid snapshots are scored exactly as before.
+    """
+    if not isinstance(snapshot, dict) or not isinstance(
+            snapshot.get("games"), list):
+        raise ValueError("snapshot must be a mapping with a 'games' list")
     games = snapshot["games"]
     if not games:
         return []

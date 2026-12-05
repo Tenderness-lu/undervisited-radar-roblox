@@ -59,3 +59,8 @@ week 0.296, vs 0.658 / 0.544 / 0.000 for the previous version in-sample.
 
 Deterministic (seeded simulation, identical output bytes across runs)
 and fast (~0.2 s per snapshot, far under the 2 s cap).
+
+Revision note: the module docstring now maps each pipeline stage to its
+function, and `rank()` validates the snapshot shape up front. Both are
+behavior-preserving — outputs on all 13 public cases are byte-identical
+to the previous revision (dev total still 92/100).
