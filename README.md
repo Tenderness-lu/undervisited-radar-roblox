@@ -16,35 +16,46 @@ to pass 100,000 visits within the next 30 days, likeliest first, at most
    fit noise. Single-day spikes (one day > 4× the median of the others)
    are excluded from the fit, since spikes fade within days; new launches
    (≤ 4 days of history) are treated as their own class.
-2. **30-day forecast.** A ridge regression (fitted on the 12 public
-   practice snapshots) predicts log mean daily visits over the next 30
-   days from level, growth, favorites share, session length, age,
-   history length, and the week's platform drift. The breakout
-   probability is the normal CDF of (predicted log future − log visits
-   needed per day), with a per-class residual spread — launches are
-   noisier than steady growers, which are noisier than flat games.
-3. **Week kind.** The platform-wide median growth rate reveals the week:
-   viral weeks drift up, normal weeks are flat, quiet weeks drift down,
-   and no-breakout weeks drift down hardest (confirmed by the drift in
-   total daily visits). A no-breakout week gets an empty list, which is
-   the only way to score on it; otherwise the number of picks maximises
-   the expected score over that kind's plausible breakout-count range.
+2. **Breakout probability.** A logistic regression (fitted on the 12
+   public practice snapshots, chosen by leave-one-snapshot-out
+   cross-validation) scores each eligible game from its level,
+   extrapolated level, growth, favorites share, session length, age,
+   history length, and the week's platform drift. In the practice data,
+   breakouts concentrate in steady growers already near the needed daily
+   rate with high favorites share; fading high-debut launches almost
+   never break out and are heavily discounted.
+3. **Week kind.** A posterior over none / quiet / normal / viral from
+   three platform signals — the median growth of established games, the
+   slope of total platform visits, and the summed breakout
+   probabilities — with priors matching the hidden-set composition
+   (6 quiet / 3 normal / 6 viral / 2 none). No-breakout weeks drift down
+   hardest on every signal; the signals separate them from quiet weeks
+   by a wide margin in the practice data.
+4. **Pick count.** The list length maximises expected hidden-test points
+   by seeded simulation: draw a week kind from the posterior, a breakout
+   count from that kind's range, and which candidates break out
+   (weighted by their odds), then score every list length against the
+   0.2 / 0.4 / 0.6 pass bars. An empty list wins only when a
+   no-breakout week is likely enough — the only way to score on one.
 
 ## Results on the public examples (official checker, bar 0.4)
 
 | example | score | | example | score |
 |---|---|---|---|---|
-| ex1 | 1.0000 ✓ | | p07 (viral) | 0.6930 ✓ |
-| p01 (quiet) | 0.4693 ✓ | | p08 (viral) | 0.7968 ✓ |
-| p02 (quiet) | 0.0000 ✗ | | p09 (viral) | 0.7631 ✓ |
+| ex1 | 1.0000 ✓ | | p07 (viral) | 0.6469 ✓ |
+| p01 (quiet) | 0.4693 ✓ | | p08 (viral) | 0.8643 ✓ |
+| p02 (quiet) | 0.2961 ✗ | | p09 (viral) | 0.7859 ✓ |
 | p03 (quiet) | 0.7654 ✓ | | p10 (none) | 1.0000 ✓ |
-| p04 (normal) | 0.4704 ✓ | | p11 (none) | 1.0000 ✓ |
-| p05 (normal) | 0.5087 ✓ | | p12 (none) | 1.0000 ✓ |
-| p06 (normal) | 0.4292 ✓ | | | |
+| p04 (normal) | 0.5500 ✓ | | p11 (none) | 1.0000 ✓ |
+| p05 (quiet/normal) | 0.8319 ✓ | | p12 (none) | 1.0000 ✓ |
+| p06 (normal) | 0.6730 ✓ | | | |
 
-12 of 13 pass. p02 is the one miss: both of its breakouts are a
-4-day launch and a moderate grower outranked by flashier launches —
-in a quiet week with only 2 breakouts, that is a genuinely hard draw.
+12 of 13 pass; practice mean 0.740 (breakout weeks 0.654). p02 remains
+the hard draw — a quiet week whose two breakouts are outranked by a
+flashy 2-day launch that faded — but it improved from 0.0000 to 0.2961.
+Leave-one-snapshot-out cross-validation (model refit without the tested
+snapshot) gives mean 0.712, breakout-week mean 0.617, worst breakout
+week 0.296, vs 0.658 / 0.544 / 0.000 for the previous version in-sample.
 
-Deterministic (identical output bytes across runs) and fast (~0.08 s
-per snapshot, far under the 2 s cap).
+Deterministic (seeded simulation, identical output bytes across runs)
+and fast (~0.2 s per snapshot, far under the 2 s cap).
